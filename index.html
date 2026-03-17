@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1a1a2e">
+<title>Gravador de Reunioes</title>
+<link rel="manifest" href="data:application/json;base64,eyJuYW1lIjoiR3JhdmFkb3IgZGUgUmV1bmlvZXMiLCJzaG9ydF9uYW1lIjoiR3JhdmFkb3IiLCJzdGFydF91cmwiOiIuIiwiZGlzcGxheSI6InN0YW5kYWxvbmUiLCJiYWNrZ3JvdW5kX2NvbG9yIjoiIzFhMWEyZSIsInRoZW1lX2NvbG9yIjoiIzFhMWEyZSJ9">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --bg: #1a1a2e;
+    --surface: #16213e;
+    --surface2: #0f3460;
+    --accent: #e94560;
+    --accent-glow: rgba(233, 69, 96, 0.3);
+    --text: #eee;
+    --text-muted: #8892a4;
+    --success: #4ecca3;
+    --warning: #f0a500;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  header {
+    padding: 20px 16px 12px;
+    text-align: center;
+    background: var(--surface);
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+  }
+
+  header h1 {
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+  }
+
+  header p {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-top: 4px;
+  }
+
+  .main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 16px;
+    gap: 32px;
+  }
+
+  /* Timer */
+  .timer-container {
+    text-align: center;
+  }
+
+  .timer {
+    font-size: 56px;
+    font-weight: 300;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 2px;
+    color: var(--text);
+  }
+
+  .timer-label {
+    font-size: 13px;
+    color: var(--text-muted);
+    margin-top: 8px;
+    min-height: 20px;
+  }
+
+  /* Waveform */
+  .waveform-container {
+    width: 100%;
+    max-width: 320px;
+    height: 80px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+  }
+
+  .wave-bar {
+    width: 4px;
+    height: 8px;
+    background: var(--accent);
+    border-radius: 2px;
+    transition: height 0.1s ease;
+    opacity: 0.3;
+  }
+
+  .wave-bar.active {
+    opacity: 1;
+  }
+
+  /* Controls */
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+  }
+
+  .btn-record {
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    border: 4px solid var(--accent);
+    background: transparent;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.3s ease;
+    position: relative;
+  }
+
+  .btn-record:active {
+    transform: scale(0.95);
+  }
+
+  .btn-record .inner {
+    width: 32px;
+    height: 32px;
+    background: var(--accent);
+    border-radius: 50%;
+    transition: all 0.3s ease;
+  }
+
+  .btn-record.recording .inner {
+    width: 24px;
+    height: 24px;
+    border-radius: 4px;
+  }
+
+  .btn-record.recording {
+    box-shadow: 0 0 0 8px var(--accent-glow);
+    animation: pulse-ring 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse-ring {
+    0%, 100% { box-shadow: 0 0 0 4px var(--accent-glow); }
+    50% { box-shadow: 0 0 0 12px rgba(233, 69, 96, 0.1); }
+  }
+
+  .btn-secondary {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.15);
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s ease;
+    font-size: 18px;
+  }
+
+  .btn-secondary:active {
+    transform: scale(0.93);
+    background: var(--surface2);
+  }
+
+  .btn-secondary:disabled {
+    opacity: 0.3;
+    pointer-events: none;
+  }
+
+  .btn-secondary.paused {
+    border-color: var(--warning);
+    color: var(--warning);
+  }
+
+  /* Meeting info */
+  .meeting-info {
+    width: 100%;
+    max-width: 360px;
+    padding: 0 8px;
+  }
+
+  .input-group {
+    margin-bottom: 12px;
+  }
+
+  .input-group label {
+    display: block;
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .input-group input, .input-group select {
+    width: 100%;
+    padding: 12px 14px;
+    background: var(--surface);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 10px;
+    color: var(--text);
+    font-size: 15px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .input-group input:focus, .input-group select:focus {
+    border-color: var(--accent);
+  }
+
+  .input-group select option {
+    background: var(--surface);
+  }
+
+  /* Recordings list */
+  .recordings-section {
+    width: 100%;
+    padding: 0 16px 24px;
+  }
+
+  .recordings-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 0;
+    border-top: 1px solid rgba(255,255,255,0.05);
+  }
+
+  .recordings-header h2 {
+    font-size: 14px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-muted);
+  }
+
+  .badge {
+    background: var(--surface2);
+    color: var(--text-muted);
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 10px;
+  }
+
+  .recording-card {
+    background: var(--surface);
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin-bottom: 10px;
+    border: 1px solid rgba(255,255,255,0.05);
+  }
+
+  .recording-card .card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 8px;
+  }
+
+  .recording-card .card-title {
+    font-size: 15px;
+    font-weight: 500;
+  }
+
+  .recording-card .card-meta {
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  .recording-card .card-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+  }
+
+  .card-btn {
+    flex: 1;
+    padding: 10px;
+    border: none;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .card-btn:active { transform: scale(0.97); }
+
+  .card-btn.download {
+    background: var(--success);
+    color: #111;
+  }
+
+  .card-btn.play {
+    background: var(--surface2);
+    color: var(--text);
+  }
+
+  .card-btn.delete {
+    background: rgba(233, 69, 96, 0.15);
+    color: var(--accent);
+    flex: 0;
+    padding: 10px 14px;
+  }
+
+  /* Audio format selector */
+  .format-row {
+    display: flex;
+    gap: 8px;
+  }
+
+  .format-row .input-group { flex: 1; }
+
+  /* Status bar */
+  .status-bar {
+    padding: 8px 16px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--text-muted);
+    background: var(--surface);
+    border-top: 1px solid rgba(255,255,255,0.05);
+  }
+
+  .status-bar .dot {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    margin-right: 6px;
+    vertical-align: middle;
+  }
+
+  .dot.ready { background: var(--success); }
+  .dot.recording { background: var(--accent); animation: blink 1s infinite; }
+  .dot.paused { background: var(--warning); }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  .empty-state {
+    text-align: center;
+    padding: 24px;
+    color: var(--text-muted);
+    font-size: 14px;
+  }
+
+  /* Keep screen awake notice */
+  .awake-notice {
+    font-size: 11px;
+    color: var(--text-muted);
+    text-align: center;
+    padding: 4px;
+    opacity: 0.6;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Gravador de Reunioes</h1>
+  <p>Grave e baixe o audio para transcrever no Claude</p>
+</header>
+
+<div class="main">
+  <!-- Meeting info -->
+  <div class="meeting-info" id="meetingInfo">
+    <div class="input-group">
+      <label>Titulo da Reuniao</label>
+      <input type="text" id="meetingTitle" placeholder="Ex: Reuniao-Fornecedor-Denim" autocomplete="off">
+    </div>
+    <div class="format-row">
+      <div class="input-group">
+        <label>Formato</label>
+        <select id="audioFormat">
+          <option value="webm">WebM (menor)</option>
+          <option value="mp4">MP4 (compativel)</option>
+          <option value="ogg">OGG</option>
+        </select>
+      </div>
+      <div class="input-group">
+        <label>Qualidade</label>
+        <select id="audioQuality">
+          <option value="32000">Baixa (32kbps)</option>
+          <option value="64000">Media (64kbps)</option>
+          <option value="128000" selected>Alta (128kbps)</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- Timer -->
+  <div class="timer-container">
+    <div class="timer" id="timer">00:00:00</div>
+    <div class="timer-label" id="timerLabel">Pronto para gravar</div>
+  </div>
+
+  <!-- Waveform -->
+  <div class="waveform-container" id="waveform"></div>
+
+  <!-- Controls -->
+  <div class="controls">
+    <button class="btn-secondary" id="btnPause" disabled title="Pausar">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+    </button>
+    <button class="btn-record" id="btnRecord" title="Gravar">
+      <div class="inner"></div>
+    </button>
+    <button class="btn-secondary" id="btnMark" disabled title="Marcar momento">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+    </button>
+  </div>
+
+  <div class="awake-notice" id="awakeNotice"></div>
+</div>
+
+<!-- Recordings -->
+<div class="recordings-section" id="recordingsSection" style="display:none">
+  <div class="recordings-header">
+    <h2>Gravacoes</h2>
+    <span class="badge" id="recordingsCount">0</span>
+  </div>
+  <div id="recordingsList"></div>
+</div>
+
+<div class="status-bar" id="statusBar">
+  <span class="dot ready"></span> Pronto
+</div>
+
+<script>
+(function() {
+  // State
+  let mediaRecorder = null;
+  let audioChunks = [];
+  let stream = null;
+  let startTime = null;
+  let pausedTime = 0;
+  let timerInterval = null;
+  let analyser = null;
+  let audioCtx = null;
+  let isRecording = false;
+  let isPaused = false;
+  let recordings = [];
+  let markers = [];
+  let wakeLock = null;
+
+  // DOM
+  const btnRecord = document.getElementById('btnRecord');
+  const btnPause = document.getElementById('btnPause');
+  const btnMark = document.getElementById('btnMark');
+  const timerEl = document.getElementById('timer');
+  const timerLabel = document.getElementById('timerLabel');
+  const waveformEl = document.getElementById('waveform');
+  const statusBar = document.getElementById('statusBar');
+  const meetingTitle = document.getElementById('meetingTitle');
+  const recordingsSection = document.getElementById('recordingsSection');
+  const recordingsList = document.getElementById('recordingsList');
+  const recordingsCount = document.getElementById('recordingsCount');
+  const meetingInfo = document.getElementById('meetingInfo');
+  const awakeNotice = document.getElementById('awakeNotice');
+  const audioFormat = document.getElementById('audioFormat');
+  const audioQuality = document.getElementById('audioQuality');
+
+  // Create waveform bars
+  const NUM_BARS = 40;
+  for (let i = 0; i < NUM_BARS; i++) {
+    const bar = document.createElement('div');
+    bar.className = 'wave-bar';
+    waveformEl.appendChild(bar);
+  }
+  const bars = waveformEl.querySelectorAll('.wave-bar');
+
+  // Format time
+  function formatTime(ms) {
+    const totalSec = Math.floor(ms / 1000);
+    const h = String(Math.floor(totalSec / 3600)).padStart(2, '0');
+    const m = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0');
+    const s = String(totalSec % 60).padStart(2, '0');
+    return `${h}:${m}:${s}`;
+  }
+
+  // Get today's date in ISO format
+  function getToday() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  }
+
+  // Generate filename following PARA convention
+  function getFilename(ext) {
+    const title = meetingTitle.value.trim().replace(/\s+/g, '-').replace(/[^a-zA-Z0-9\-]/g, '') || 'Reuniao';
+    return `${getToday()}_${title}.${ext}`;
+  }
+
+  // Get supported MIME type
+  function getMimeType() {
+    const format = audioFormat.value;
+    const types = {
+      webm: ['audio/webm;codecs=opus', 'audio/webm'],
+      mp4: ['audio/mp4', 'audio/aac'],
+      ogg: ['audio/ogg;codecs=opus', 'audio/ogg']
+    };
+    for (const type of (types[format] || types.webm)) {
+      if (MediaRecorder.isTypeSupported(type)) return type;
+    }
+    // Fallback
+    for (const fmt of ['webm', 'ogg', 'mp4']) {
+      for (const type of types[fmt]) {
+        if (MediaRecorder.isTypeSupported(type)) return type;
+      }
+    }
+    return '';
+  }
+
+  // Wake Lock
+  async function requestWakeLock() {
+    try {
+      if ('wakeLock' in navigator) {
+        wakeLock = await navigator.wakeLock.request('screen');
+        awakeNotice.textContent = 'Tela mantida ativa durante gravacao';
+        wakeLock.addEventListener('release', () => {
+          awakeNotice.textContent = '';
+        });
+      }
+    } catch (e) {
+      awakeNotice.textContent = 'Mantenha a tela ativa manualmente';
+    }
+  }
+
+  function releaseWakeLock() {
+    if (wakeLock) {
+      wakeLock.release();
+      wakeLock = null;
+    }
+    awakeNotice.textContent = '';
+  }
+
+  // Update waveform
+  function updateWaveform() {
+    if (!analyser || !isRecording || isPaused) {
+      bars.forEach(b => { b.style.height = '8px'; b.classList.remove('active'); });
+      return;
+    }
+    const data = new Uint8Array(analyser.frequencyBinCount);
+    analyser.getByteFrequencyData(data);
+    const step = Math.floor(data.length / NUM_BARS);
+    for (let i = 0; i < NUM_BARS; i++) {
+      const val = data[i * step] || 0;
+      const h = Math.max(4, (val / 255) * 60);
+      bars[i].style.height = h + 'px';
+      bars[i].classList.toggle('active', val > 20);
+    }
+    requestAnimationFrame(updateWaveform);
+  }
+
+  // Update timer
+  function updateTimer() {
+    if (!startTime) return;
+    const elapsed = Date.now() - startTime - pausedTime;
+    timerEl.textContent = formatTime(elapsed);
+  }
+
+  // Set status
+  function setStatus(text, state) {
+    statusBar.innerHTML = `<span class="dot ${state}"></span> ${text}`;
+  }
+
+  // Start recording
+  async function startRecording() {
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+          sampleRate: 44100
+        }
+      });
+
+      const mimeType = getMimeType();
+      const bitrate = parseInt(audioQuality.value);
+
+      const options = {};
+      if (mimeType) options.mimeType = mimeType;
+      if (bitrate) options.audioBitsPerSecond = bitrate;
+
+      mediaRecorder = new MediaRecorder(stream, options);
+      audioChunks = [];
+      markers = [];
+
+      // Audio context for waveform
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const source = audioCtx.createMediaStreamSource(stream);
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 256;
+      source.connect(analyser);
+
+      mediaRecorder.ondataavailable = (e) => {
+        if (e.data.size > 0) audioChunks.push(e.data);
+      };
+
+      mediaRecorder.onstop = () => {
+        const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+        const elapsed = Date.now() - startTime - pausedTime;
+        const ext = (mediaRecorder.mimeType || '').includes('mp4') ? 'mp4'
+                  : (mediaRecorder.mimeType || '').includes('ogg') ? 'ogg' : 'webm';
+
+        recordings.unshift({
+          blob,
+          filename: getFilename(ext),
+          duration: formatTime(elapsed),
+          durationMs: elapsed,
+          date: new Date().toLocaleString('pt-BR'),
+          size: (blob.size / (1024 * 1024)).toFixed(1) + ' MB',
+          markers: [...markers],
+          url: URL.createObjectURL(blob)
+        });
+
+        renderRecordings();
+        cleanupRecording();
+      };
+
+      mediaRecorder.start(1000); // Collect data every second
+      startTime = Date.now();
+      pausedTime = 0;
+      isRecording = true;
+      isPaused = false;
+
+      timerInterval = setInterval(updateTimer, 100);
+      updateWaveform();
+      await requestWakeLock();
+
+      // UI updates
+      btnRecord.classList.add('recording');
+      btnPause.disabled = false;
+      btnMark.disabled = false;
+      meetingInfo.style.display = 'none';
+      timerLabel.textContent = 'Gravando...';
+      setStatus('Gravando', 'recording');
+
+    } catch (err) {
+      if (err.name === 'NotAllowedError') {
+        timerLabel.textContent = 'Permissao de microfone negada';
+        setStatus('Sem permissao de microfone', 'ready');
+      } else {
+        timerLabel.textContent = 'Erro: ' + err.message;
+        setStatus('Erro ao iniciar', 'ready');
+      }
+    }
+  }
+
+  // Stop recording
+  function stopRecording() {
+    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+      mediaRecorder.stop();
+    }
+  }
+
+  // Cleanup after stop
+  function cleanupRecording() {
+    clearInterval(timerInterval);
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    if (audioCtx) audioCtx.close();
+    releaseWakeLock();
+
+    stream = null;
+    audioCtx = null;
+    analyser = null;
+    mediaRecorder = null;
+    isRecording = false;
+    isPaused = false;
+    startTime = null;
+
+    btnRecord.classList.remove('recording');
+    btnPause.disabled = true;
+    btnMark.disabled = true;
+    btnPause.classList.remove('paused');
+    btnPause.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>';
+    meetingInfo.style.display = 'block';
+    timerEl.textContent = '00:00:00';
+    timerLabel.textContent = 'Pronto para gravar';
+    setStatus('Pronto', 'ready');
+    bars.forEach(b => { b.style.height = '8px'; b.classList.remove('active'); });
+  }
+
+  // Pause/Resume
+  function togglePause() {
+    if (!mediaRecorder) return;
+    if (isPaused) {
+      mediaRecorder.resume();
+      isPaused = false;
+      pausedTime += Date.now() - pauseStart;
+      updateWaveform();
+      btnPause.classList.remove('paused');
+      btnPause.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>';
+      timerLabel.textContent = 'Gravando...';
+      setStatus('Gravando', 'recording');
+    } else {
+      mediaRecorder.pause();
+      isPaused = true;
+      window.pauseStart = Date.now();
+      btnPause.classList.add('paused');
+      btnPause.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>';
+      timerLabel.textContent = 'Pausado';
+      setStatus('Pausado', 'paused');
+    }
+  }
+
+  let pauseStart = 0;
+
+  // Mark moment
+  function addMarker() {
+    if (!isRecording) return;
+    const elapsed = Date.now() - startTime - pausedTime;
+    markers.push({ time: formatTime(elapsed), ms: elapsed });
+    timerLabel.textContent = `Marcador #${markers.length} em ${formatTime(elapsed)}`;
+    // Brief visual feedback
+    btnMark.style.borderColor = 'var(--warning)';
+    btnMark.style.color = 'var(--warning)';
+    setTimeout(() => {
+      btnMark.style.borderColor = '';
+      btnMark.style.color = '';
+    }, 500);
+  }
+
+  // Render recordings list
+  function renderRecordings() {
+    if (recordings.length === 0) {
+      recordingsSection.style.display = 'none';
+      return;
+    }
+    recordingsSection.style.display = 'block';
+    recordingsCount.textContent = recordings.length;
+
+    recordingsList.innerHTML = recordings.map((rec, i) => {
+      const markersHtml = rec.markers.length > 0
+        ? `<div class="card-meta" style="margin-top:6px">Marcadores: ${rec.markers.map(m => m.time).join(', ')}</div>`
+        : '';
+      return `
+        <div class="recording-card">
+          <div class="card-top">
+            <div>
+              <div class="card-title">${rec.filename}</div>
+              <div class="card-meta">${rec.date} &middot; ${rec.duration} &middot; ${rec.size}</div>
+              ${markersHtml}
+            </div>
+          </div>
+          <div class="card-actions">
+            <button class="card-btn play" onclick="playRecording(${i})">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21"/></svg>
+              Ouvir
+            </button>
+            <button class="card-btn download" onclick="downloadRecording(${i})">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+              Baixar
+            </button>
+            <button class="card-btn delete" onclick="deleteRecording(${i})">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
+            </button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // Playback
+  let currentAudio = null;
+  window.playRecording = function(i) {
+    if (currentAudio) { currentAudio.pause(); currentAudio = null; }
+    currentAudio = new Audio(recordings[i].url);
+    currentAudio.play();
+  };
+
+  // Download
+  window.downloadRecording = function(i) {
+    const a = document.createElement('a');
+    a.href = recordings[i].url;
+    a.download = recordings[i].filename;
+    a.click();
+  };
+
+  // Delete
+  window.deleteRecording = function(i) {
+    if (confirm('Excluir esta gravacao?')) {
+      URL.revokeObjectURL(recordings[i].url);
+      recordings.splice(i, 1);
+      renderRecordings();
+    }
+  };
+
+  // Event listeners
+  btnRecord.addEventListener('click', () => {
+    if (isRecording) {
+      stopRecording();
+    } else {
+      startRecording();
+    }
+  });
+
+  btnPause.addEventListener('click', togglePause);
+  btnMark.addEventListener('click', addMarker);
+
+  // Prevent accidental page close during recording
+  window.addEventListener('beforeunload', (e) => {
+    if (isRecording) {
+      e.preventDefault();
+      e.returnValue = 'Gravacao em andamento. Deseja sair?';
+    }
+  });
+
+  // Handle visibility change (keep recording in background on mobile)
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && isRecording) {
+      // Recording continues in background via MediaRecorder
+      // Waveform animation pauses automatically
+    } else if (!document.hidden && isRecording && !isPaused) {
+      updateWaveform();
+    }
+  });
+
+})();
+</script>
+</body>
+</html>
